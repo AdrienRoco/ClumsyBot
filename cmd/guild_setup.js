@@ -2,13 +2,6 @@ const guilds_settings = require('../configuration.js');
 const DiscordJS = require('discord.js');
 const { MessageFlags } = require('discord.js');
 
-function create_options(guild) {
-    var result = []
-    const options = guild.roles.cache.map(r => r.name).filter(r => r != '@everyone')
-    for (i in options) result.push({ label: options[i], value: options[i], description: options[i] })
-    return result
-}
-
 async function display_manager(guildId, guild) {
     try {
         const embed = new DiscordJS.EmbedBuilder().setColor(DiscordJS.Colors.DarkBlue).setTitle('Your guild setup')
@@ -101,15 +94,16 @@ module.exports = {
                         if (options[element]['value'] == 'clear') guilds_settings.modify(guildId, 'default_roles', [])
                         if (options[element]['value'] == 'add') {
                             client.CacheInteractions.set(interaction.id, interaction)
+                            // Discord's role picker lists every role (with search); a text menu is capped at 25 options.
+                            // 25 is the most roles that can be picked at once: run it again to add more.
                             const row = new DiscordJS.ActionRowBuilder()
                             .addComponents(
-                                new DiscordJS.StringSelectMenuBuilder()
+                                new DiscordJS.RoleSelectMenuBuilder()
                                     .setCustomId(`setup_${options[element]['value']}`)
                                     .setPlaceholder('Select roles to add')
                                     .setMinValues(0)
-                                    .addOptions(create_options(interaction.guild))
+                                    .setMaxValues(25)
                             )
-                            row.components[0].setMaxValues(row.components[0].options.length)
                             await interaction.editReply({components: [row]})
                         }
                     }
@@ -119,14 +113,13 @@ module.exports = {
                 }
                 await guilds_settings.save()
                 await interaction.editReply({embeds: [await display_manager(guildId, interaction.guild)]})
-            } else if (interaction.isStringSelectMenu()) {
+            } else if (interaction.isRoleSelectMenu()) {
                 await interaction.deferReply({flags: MessageFlags.Ephemeral})
                 await client.CacheInteractions.get(interaction.message.interaction.id).editReply({components: []})
                 let role_list = guilds_settings.get(guildId).default_roles
-                for (i in interaction.values) {
-                    role_id = interaction.member.guild.roles.cache.find(r => r.name == interaction.values[i]).id;
-                    role_list.push(role_id);
-                }
+                // Skip @everyone (its ID is the guild's), managed roles (bots, boosters: can't be given) and roles already set
+                for (const role of interaction.roles.values())
+                    if (role.id != guildId && !role.managed && !role_list.includes(role.id)) role_list.push(role.id)
                 guilds_settings.modify(guildId, 'default_roles', role_list)
                 await guilds_settings.save()
                 await interaction.deleteReply()
