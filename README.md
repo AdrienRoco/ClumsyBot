@@ -83,7 +83,7 @@ Severity points: none/low = 1, medium = 2, high = 3, severe = 4.
 ### Welcome, goodbye and default roles
 
 - New members get a green "Welcome" embed and leaving members a red "Goodbye" embed, in the server's **System Messages channel** (set in Discord's server settings). On by default; `/setup welcome_message:False` turns both off.
-- **Default roles:** `/setup default_roles:Add roles` opens a role picker. The picked roles are given to every new member who isn't a bot. `Clear roles` empties the list.
+- **Default roles:** `/setup default_roles:Add roles` opens Discord's role picker, which lists every role and has a search box. Pick up to 25 roles at a time; run it again to add more. `@everyone` and bot roles are skipped. Every new member who isn't a bot gets these roles. `Clear roles` empties the list.
 - The bot only gives roles that are below its own role (the one Discord creates when you invite it).
 
 ### Game roles
@@ -187,7 +187,7 @@ Run `/setup` once in each server, even with no options: it creates the server's 
 | Option | Value | Effect |
 |---|---|---|
 | `welcome_message` | True/False | Welcome and goodbye embeds (default: on) |
-| `default_roles` | Add roles / Clear roles | Add: open a picker for roles given to new members. Clear: empty the list |
+| `default_roles` | Add roles / Clear roles | Add: pick roles to give new members (up to 25 at a time). Clear: empty the list |
 | `temp_chan_cat` | Category | Where temp channels are created (unset: top of the server) |
 | `temp_chan_create` | Voice channel | Join it to get a normal temp channel |
 | `temp_priv_create` | Voice channel | Join it to get a private temp channel |
@@ -274,7 +274,6 @@ Claude Code loads [CLAUDE.md](CLAUDE.md) automatically. It repeats these rules a
 
 ## Known limitations
 
-- `/setup default_roles:Add roles` fails on servers with more than 25 roles (Discord's limit for a picker).
 - `/setup reset_temp_chan:False` still resets the temp-channel settings.
 - Temp-channel auto-cleanup only runs in servers that ran `/setup` at least once.
 - The AutoMod webhook URL and alert level (`DEBUG`) are hard-coded in `automod.js`, the same for every server.

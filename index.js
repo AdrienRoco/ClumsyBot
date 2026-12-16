@@ -53,7 +53,7 @@ client.on(DiscordJS.Events.InteractionCreate, async (interaction) => {
       await command.execute({ client, interaction, options });
     }
     // Selection menu and button management
-    else if (interaction.isStringSelectMenu() || interaction.isButton()) {
+    else if (interaction.isAnySelectMenu() || interaction.isButton()) {
       if (interaction.message.interaction) await client.Commands.get(interaction.message.interaction.commandName).execute({ client, interaction });
       else {
         switch (interaction.customId.split('_')[0]) {
