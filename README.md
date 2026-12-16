@@ -18,7 +18,7 @@ Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm
 | **Default roles** | Roles given automatically to new members. |
 | **Game roles** | A button panel that lets members give themselves a role. |
 | **Mini-games** | Shifumi (rock-paper-scissors) and tic-tac-toe, against the bot or another member. |
-| **Random pictures** | A random meme, dog, cat or rat from Reddit. |
+| **Random pictures** | A random meme, dog, cat or rat picture. |
 | **Nuke** | Bulk-delete recent messages. |
 | **Easter eggs** | Replies "feur" to "quoi" and "deux" to "hein". |
 
@@ -35,7 +35,7 @@ All commands work in servers only (not in DMs). "Who" is the default permission;
 | `/game_roles role:<@role>` | Manage Roles | Post a **Get / Remove** button panel for a role in the current channel. |
 | `/nuke [number:1-100]` | Manage Messages | Delete the last *number* messages in the channel (default 100). Messages older than 14 days are skipped. |
 | `/play game:<shifumi\|tic-tac-toe> [user:@user]` | Everyone | Play against the bot, or challenge a member. |
-| `/random type:<meme\|dog\|cat\|rat>` | Everyone | Post a random picture or video from Reddit. |
+| `/random type:<meme\|dog\|cat\|rat>` | Everyone | Post a random picture. |
 
 ## Feature details
 
@@ -102,16 +102,19 @@ Severity points: none/low = 1, medium = 2, high = 3, severe = 4.
 
 ### Random pictures
 
-`/random` picks a picture from today's top posts:
+`/random` posts a random picture:
 
-| Type | Subreddits |
+| Type | Source |
 |---|---|
-| meme | r/meme, r/cursedcomments |
-| dog | r/dog, r/Cutedogsreddit, r/Uglydogs |
-| cat | r/cat |
-| rat | r/rats |
+| meme | Image posts from r/meme and r/cursedcomments |
+| dog | [dog.ceo](https://dog.ceo/dog-api/) |
+| cat | [TheCatAPI](https://thecatapi.com/) |
+| rat | Image posts from r/rats and r/PetRats |
 
-Images are shown in an embed; GIFs and MP4s are posted as links. It uses Reddit's public JSON API (no key).
+- Images are shown in an embed with a link to the source; GIFs are posted as links.
+- Reddit blocks the bot's direct requests, so Reddit posts come through [meme-api.com](https://github.com/D3vd/Meme_Api), which only returns image posts (no videos or galleries). No API key is needed for any source.
+- NSFW posts are skipped, except in age-restricted channels.
+- If no picture can be fetched (source down or too slow, 10 s timeout), the bot replies with an error message.
 
 ### Easter eggs and mentions
 
@@ -279,3 +282,4 @@ Claude Code loads [CLAUDE.md](CLAUDE.md) automatically. It repeats these rules a
 - Temp-channel auto-cleanup only runs in servers that ran `/setup` at least once.
 - The AutoMod webhook URL and alert level (`DEBUG`) are hard-coded in `automod.js`, the same for every server.
 - Running games are lost when the bot restarts.
+- `/random rat` often repeats the same pictures: meme-api.com only finds a few image posts in r/rats and r/PetRats at a time.

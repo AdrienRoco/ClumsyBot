@@ -1,32 +1,37 @@
 const fetch = require('node-fetch');
 const DiscordJS = require('discord.js');
 
-function get_img(subs) {
-    const extension_list = ['.jpg', '.jpeg', '.png', '.gif', '.mp4'];
-    temp = [];
-    urls = [];
-    for (i in subs)
-        for (y in subs[i].data.children)
-            temp.push(subs[i].data.children[y].data.url);
-    for (i in temp)
-        for (y in extension_list)
-            if (temp[i].endsWith(extension_list[y])) urls.push(temp[i]);
-    return urls[Math.floor(Math.random() * urls.length)];
+const REQUEST_OPTIONS = {headers: {'User-Agent': 'ClumsyBot (Discord bot)'}, timeout: 10000};
+const ERROR_MESSAGE = 'Oups, I couldn\'t get a picture. Try again later!';
+
+async function get_json(url) {
+    const res = await fetch(url, REQUEST_OPTIONS);
+    if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+    return res.json();
 }
 
-async function sub(sub_list, arg) {
-    let subs = [];
-    try {
-        for (i in sub_list) subs.push(await fetch(`https://www.reddit.com/r/${sub_list[i]}/top/.json?sort=top&t=day`).then(res => res.json()));
-        const img = get_img(subs);
-        if (img.endsWith('mp4') || img.endsWith('gif')) return img;
-        const embed = new DiscordJS.EmbedBuilder()
-        .setColor(DiscordJS.Colors.Orange)
-        .setImage(img)
-        .setTitle(`Here is a random ${arg}`)
-        .setURL(`https://reddit.com/`);
-        return embed
-    } catch (e) {console.error('Error in /random fetch:', e)}
+// Reddit blocks the bot's direct requests, so posts come through meme-api.com (images only)
+async function reddit(subreddits, allow_nsfw) {
+    const results = await Promise.allSettled(subreddits.map(sub => get_json(`https://meme-api.com/gimme/${sub}/50`)));
+    const posts = [];
+    for (const result of results) {
+        if (result.status === 'fulfilled') posts.push(...(result.value.memes || []));
+        else console.error('Error in /random fetch:', result.reason.message);
+    }
+    const allowed = posts.filter(post => allow_nsfw || !post.nsfw);
+    if (!allowed.length) return null;
+    const post = allowed[Math.floor(Math.random() * allowed.length)];
+    return {image: post.url, link: post.postLink, source: `r/${post.subreddit}`};
+}
+
+async function dog() {
+    const json = await get_json('https://dog.ceo/api/breeds/image/random');
+    return {image: json.message, link: json.message, source: 'dog.ceo'};
+}
+
+async function cat() {
+    const json = await get_json('https://api.thecatapi.com/v1/images/search');
+    return {image: json[0].url, link: json[0].url, source: 'TheCatAPI'};
 }
 
 module.exports = {
@@ -46,17 +51,29 @@ module.exports = {
                 {name: 'rat', value: 'rat'})),
     async execute({interaction, options}) {
         try {
-            await interaction.deferReply()
-            const value = options[0].value;
-            let response;
-            switch (value) {
-                case 'meme': {response = await sub(['meme', 'cursedcomments'], value); break}
-                case 'dog': {response = await sub(['dog', 'Cutedogsreddit', 'Uglydogs'], value); break}
-                case 'cat': {response = await sub(['cat'], value); break}
-                case 'rat': {response = await sub(['rats'], value); break}
-                default: response = 'Oups, I f*cked up!'
+            await interaction.deferReply();
+            const type = options[0].value;
+            const allow_nsfw = interaction.channel?.nsfw === true;
+            let picture = null;
+            switch (type) {
+                case 'meme': {picture = await reddit(['meme', 'cursedcomments'], allow_nsfw); break}
+                case 'dog': {picture = await dog(); break}
+                case 'cat': {picture = await cat(); break}
+                case 'rat': {picture = await reddit(['rats', 'PetRats'], allow_nsfw); break}
             }
-            await interaction.editReply(typeof response == 'string' ? response : {embeds: [response]});
-        } catch (e) {console.error('Error in /random:', e)}
+            if (!picture?.image) return await interaction.editReply(ERROR_MESSAGE);
+            if (/\.gif$/i.test(picture.image)) return await interaction.editReply(picture.image);
+            const embed = new DiscordJS.EmbedBuilder()
+                .setColor(DiscordJS.Colors.Orange)
+                .setTitle(`Here is a random ${type}`)
+                .setURL(picture.link)
+                .setImage(picture.image)
+                .setFooter({text: picture.source});
+            await interaction.editReply({embeds: [embed]});
+        } catch (e) {
+            console.error('Error in /random:', e);
+            // Always answer: a deferred reply that is never edited stays on "is thinking..." forever
+            await interaction.editReply(ERROR_MESSAGE).catch(() => {});
+        }
     }
 }
