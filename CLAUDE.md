@@ -4,9 +4,9 @@ Guidance for Claude Code (claude.ai/code) in this repository. **README.md is the
 
 ## Workflow rules (follow in every session)
 
-1. **One branch per session or feature.** Name it `<type>/<short-kebab-topic>`, with type `feat`, `fix`, `refactor`, `docs` or `chore` (e.g. `feat/automod-per-server-level`, `fix/setup-reset-flag`). Create it from the latest `origin/beta`. If the session continues a feature that already has a branch and PR, keep using them.
+1. **One branch per session or feature.** Name it `<type>/<short-kebab-topic>`, with type `feat`, `fix`, `refactor`, `docs` or `chore` (e.g. `feat/automod-per-server-level`, `fix/setup-reset-flag`). Create it from the latest `origin/main`. If the session continues a feature that already has a branch and PR, keep using them.
    - The owner explicitly allows creating and pushing such a branch even when the environment pre-assigned another branch name. If the push is refused anyway, use the assigned branch and say so in the PR description.
-2. **Open a draft PR into `beta`** right after the first push. Never push to `main` or `beta` directly: every push to `main` publishes the Docker image, and the owner merges `beta` into `main` to release.
+2. **Open a draft PR into `main`** right after the first push. Never push to `main` directly: every push to `main` publishes the Docker image, so changes reach it only through PRs, which the owner merges.
 3. **Keep the docs in sync, in the same PR.** Any change to a feature, slash command, `/setup` option, env variable, data file or visible behaviour means updating README.md (Features, Commands, the feature's section, Server settings, Data files, Known limitations). If you fix a known limitation, remove it from the README. If the architecture or workflow changes, update this file too.
 4. **Verify before pushing** (there's no test suite or linter): see below. Never commit `config/` (bot token and server data).
 

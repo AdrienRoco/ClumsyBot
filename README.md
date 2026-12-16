@@ -4,7 +4,7 @@ A Discord bot for friendly servers: temporary voice channels, AI-assisted modera
 
 Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm start` or Docker.
 
-> **Contributing (people and Claude Code):** one branch per feature, a draft PR into `beta`, and update this README whenever a feature changes. See [Development workflow](#development-workflow) and [CLAUDE.md](CLAUDE.md).
+> **Contributing (people and Claude Code):** one branch per feature, a draft PR into `main`, and update this README whenever a feature changes. See [Development workflow](#development-workflow) and [CLAUDE.md](CLAUDE.md).
 
 **Contents:** [Features](#features) · [Commands](#commands) · [Feature details](#feature-details) · [Setup](#setup) · [Server settings](#server-settings) · [Data files](#data-files) · [Project structure](#project-structure) · [Deployment](#deployment) · [Development workflow](#development-workflow) · [Known limitations](#known-limitations)
 
@@ -261,12 +261,11 @@ These rules apply to every change, whether a person or a Claude Code session mak
 
 | Branch | Purpose |
 |---|---|
-| `main` | Production. Every push publishes the Docker image. Never push to it directly. |
-| `beta` | Integration. Feature PRs go here; the owner merges `beta` into `main` to release. |
-| `<type>/<topic>` | One per feature or session, from the latest `beta`. Types: `feat`, `fix`, `refactor`, `docs`, `chore`. For example `feat/automod-per-server-level`, `fix/setup-reset-flag`. |
+| `main` | Production. Every push publishes the Docker image. Never push to it directly: changes reach it through pull requests, which the owner merges. |
+| `<type>/<topic>` | One per feature or session, from the latest `main`. Types: `feat`, `fix`, `refactor`, `docs`, `chore`. For example `feat/automod-per-server-level`, `fix/setup-reset-flag`. |
 
 1. Create a branch for the feature or session. Continuing a feature? Keep its branch and PR.
-2. Push early and open a **draft pull request** into `beta`. Mark it ready for review when it's done.
+2. Push early and open a **draft pull request** into `main`. Mark it ready for review when it's done.
 3. If you add, change or remove a feature, command, option, setting, env variable or data file, update this README in the same PR (and [CLAUDE.md](CLAUDE.md) if the code structure or workflow changed).
 4. There are no automated tests. Check syntax with `node --check`, and try new commands on a `TEST_IDS` server with `test: true` first.
 5. Never commit `config/` (bot token and data).
