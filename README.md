@@ -1,6 +1,6 @@
 # ClumsyBot
 
-A Discord bot for friendly servers: temporary voice channels, AI-assisted moderation, self-service roles, mini-games and a few French jokes.
+A Discord bot for friendly servers: temporary voice channels, AI-assisted moderation, mini-games and a few French jokes.
 
 Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm start` or Docker.
 
@@ -16,7 +16,6 @@ Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm
 | **AutoMod** | Every message is checked by an external AI webhook. Flagged ones are posted in a mod channel with Ok / Delete / Kick / Ban buttons. |
 | **Welcome & goodbye** | Embeds in the server's system channel when someone joins or leaves. |
 | **Default roles** | Roles given automatically to new members. |
-| **Game roles** | A button panel that lets members give themselves a role. |
 | **Mini-games** | Shifumi (rock-paper-scissors) and tic-tac-toe, against the bot or another member. |
 | **Random pictures** | A random meme, dog, cat or rat picture. |
 | **Nuke** | Bulk-delete recent messages. |
@@ -32,7 +31,6 @@ All commands work in servers only (not in DMs). "Who" is the default permission;
 | `/create type:<normal\|private\|hidden> [limit:1-99]` | Everyone | Create a temporary voice channel (optional user limit) and move you into it. |
 | `/invite user_or_role:<@user\|@role> ping:<True\|False>` | Everyone | Let a user or role see, join and chat in your private/hidden channel. Run it in that channel's text chat. |
 | `/delete` | Administrator | Delete every empty temporary channel now. |
-| `/game_roles role:<@role>` | Manage Roles | Post a **Get / Remove** button panel for a role in the current channel. |
 | `/nuke [number:1-100]` | Manage Messages | Delete the last *number* messages in the channel (default 100). Messages older than 14 days are skipped. |
 | `/play game:<shifumi\|tic-tac-toe> [user:@user]` | Everyone | Play against the bot, or challenge a member. |
 | `/random type:<meme\|dog\|cat\|rat>` | Everyone | Post a random picture. |
@@ -85,12 +83,6 @@ Severity points: none/low = 1, medium = 2, high = 3, severe = 4.
 - New members get a green "Welcome" embed and leaving members a red "Goodbye" embed, in the server's **System Messages channel** (set in Discord's server settings). On by default; `/setup welcome_message:False` turns both off.
 - **Default roles:** `/setup default_roles:Add roles` opens Discord's role picker, which lists every role and has a search box. Pick up to 25 roles at a time; run it again to add more. `@everyone` and bot roles are skipped. Every new member who isn't a bot gets these roles. `Clear roles` empties the list.
 - The bot only gives roles that are below its own role (the one Discord creates when you invite it).
-
-### Game roles
-
-- `/game_roles role:@Minecraft` posts a panel with **Get** and **Remove** buttons. Members click to add or remove the role themselves.
-- Roles that have any permission are refused, so members can't give themselves power.
-- The bot's role must be above the game role. The buttons keep working after a restart.
 
 ### Mini-games
 
@@ -223,7 +215,6 @@ clean.js             npm run clean: unregister all slash commands
 cmd/                 One slash command per file, loaded automatically
   create_channels.js   /create
   delete_channels.js   /delete
-  games.js             /game_roles
   guild_setup.js       /setup
   invite.js            /invite
   nuke.js              /nuke
@@ -252,7 +243,7 @@ module.exports = {
 }
 ```
 
-Buttons and menus on the command's reply are sent back to the same `execute`. For buttons on a message sent with `channel.send`, start the `customId` with a prefix and add a `case` for it in `index.js` (like `automod_` and `gameroles_`).
+Buttons and menus on the command's reply are sent back to the same `execute`. For buttons on a message sent with `channel.send`, start the `customId` with a prefix and add a `case` for it in `index.js` (like `automod_`).
 
 ## Deployment
 

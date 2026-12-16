@@ -50,8 +50,8 @@ The second command builds every slash command definition, which catches invalid 
 
 - `options` in `execute` is `interaction.options._hoistedOptions`, an array. Most commands read it by index (`options[0]`), not by name.
 - `/create` and `/delete` are also called from `VoiceStateUpdate` **without an interaction**: `create` gets `options = [{ value: 'normal' | 'priv' | 'hide', guild, user }]` and `delete` only `{ client }`. Keep that path working.
-- Component routing in `index.js`: buttons and menus on a slash command's reply go back to that command's `execute` (found through `interaction.message.interaction.commandName`). Components on messages sent with `channel.send` are routed by `customId` prefix (`automod_…`, `gameroles_…`); a new prefix needs a new `case`. Custom IDs are split on `_`, so a field can't contain `_`.
-- `client.CacheInteractions` is in memory and holds `/play` games and pending `/setup` role pickers, which are lost on restart. AutoMod and game-role buttons keep their state in the custom ID and embed, so they survive restarts.
+- Component routing in `index.js`: buttons and menus on a slash command's reply go back to that command's `execute` (found through `interaction.message.interaction.commandName`). Components on messages sent with `channel.send` are routed by `customId` prefix (only `automod_…` today); a new prefix needs a new `case`. Custom IDs are split on `_`, so a field can't contain `_`.
+- `client.CacheInteractions` is in memory and holds `/play` games and pending `/setup` role pickers, which are lost on restart. AutoMod buttons keep their state in the custom ID and embed, so they survive restarts.
 - AutoMod reads its alert embed's fields **by index** (0 Channel, 1 Author, 2 Score, 3 Message, 4 Status, 5 Severity, 6 Analysis, 7 Action). Keep that order if you change `embed_builder`.
 - `guilds_settings.get(id)` returns `null` for a guild that never ran `/setup`; check before reading fields.
 - The temp-channel cleanup (the `/delete` logic) is global: it deletes every empty temp channel in every guild.

@@ -61,10 +61,6 @@ client.on(DiscordJS.Events.InteractionCreate, async (interaction) => {
             auto_mod.interaction(client, interaction);
             break;
           }
-          case 'gameroles': {
-            client.Commands.get('game_roles').execute({ client, interaction });
-            break;
-          }
           default:
             break;
         }
