@@ -2,6 +2,7 @@ require('dotenv').config({ path: './config/.env', quiet: true });
 const guilds_settings = require('./configuration.js');
 const temp_channels = require('./channels.js');
 const auto_mod = require('./automod.js');
+const easter_eggs = require('./eastereggs.js');
 const DiscordJS = require('discord.js');
 const fs = require('fs');
 const wait = require('node:timers/promises').setTimeout;
@@ -40,7 +41,7 @@ client.on(DiscordJS.Events.ClientReady, async () => {
       console.error('Error in cmds loading:', e);
     }
   })();
-  client.user.setActivity('you👀', { type: DiscordJS.ActivityType.Watching });
+  easter_eggs.start_status(client);
   console.info(`\n${client.user.username} Ready\n`);
 });
 
@@ -76,8 +77,18 @@ client.on(DiscordJS.Events.MessageCreate, async (message) => {
     if (message.author.bot) return;
     if (!message.guildId) return;
 
+    // Before any await, so chains are counted in the order messages arrive
+    const chain_complete = easter_eggs.chain(message);
+    easter_eggs.react(message);
+
     const automod = await auto_mod.check(client, message);
     if (automod) await auto_mod.audit(client, message, automod);
+
+    // Join the chain, unless AutoMod flagged the message
+    if (chain_complete && (!automod || automod.status === 'ok')) {
+      await easter_eggs.join_chain(message);
+      return;
+    }
 
     if (
       message.content

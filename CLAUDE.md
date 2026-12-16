@@ -31,9 +31,9 @@ The second command builds every slash command definition, which catches invalid 
 
 ## Architecture
 
-- **`index.js`**: entry point. On `ClientReady` it loads the stores, then registers commands: `test: true` ones in each `TEST_IDS` guild, the rest globally. Event handlers:
+- **`index.js`**: entry point. On `ClientReady` it loads the stores, then registers commands: `test: true` ones in each `TEST_IDS` guild, the rest globally, and starts the status (`easter_eggs.start_status`). Event handlers:
   - `InteractionCreate`: slash commands and components (see routing below)
-  - `MessageCreate`: AutoMod check, "quoi"/"hein" easter eggs, reply to bot mentions
+  - `MessageCreate`: easter-egg chain count and reactions, AutoMod check, chain copy, "quoi"/"hein" easter eggs, reply to bot mentions
   - `VoiceStateUpdate`: creates temp channels when a member joins a creator channel; cleans up empty ones after 5 s
   - `GuildMemberAdd` / `GuildMemberRemove`: welcome/goodbye embeds in the system channel, default roles
 - **`cmd/*.js`**: one slash command per file, auto-loaded. Exports `{ test, data: SlashCommandBuilder, execute({ client, interaction, options }) }`.
@@ -43,6 +43,7 @@ The second command builds every slash command definition, which catches invalid 
   - `userscores.js` → `config/user.json`: `{ userId: { name, guilds: [guildName], score } }`, shared by all guilds
 - **`automod.js`**: `check()` posts each message to `WEBHOOK_URL` through `webhook.js` and expects `{ status: ok|warning|danger, mean_lvl: none|low|medium|high|severe, response }`. `audit()` posts the alert embed and buttons in the guild's `auto_mod_channel`. `interaction()` handles the Ok/Delete/Kick/Ban buttons and updates scores. The `DEBUG` constant sets which statuses raise an alert.
 - **`webhook.js`**: `sendWebhook(url, data, options)` sends JSON with `Authorization: Bearer <JWT>` (HS256, secret = `TOKEN` with non-alphanumeric characters removed, `iss: 'ClumsyBot'`, `aud: url`, 1 h expiry). It never throws and returns `{ success, status, data, … }`. `verifyWebhookToken` and `webhookHandler` are unused.
+- **`eastereggs.js`**: `chain()` tracks, per channel and in memory, different people sending the same text in a row and returns `true` for the one that completes a chain; `index.js` calls it before the AutoMod `await` so messages count in arrival order, then `join_chain()` copies the message unless AutoMod flagged it. `react()` adds the random 👀 and April 1st 🐟 reactions. `start_status()` sets *Watching you…*, re-checks it every minute and sets it again on `ShardReady` (a new gateway session starts without a status). Dates come from `local_time()`, which uses `TIMEZONE` (default `Europe/Paris`) through `Intl`. Don't use `Date#getHours()` or similar: the Docker image runs in UTC.
 - **`clean.js`**: `npm run clean`.
 - **CI**: `.github/workflows/docker-image.yml` builds and pushes `$DOCKER_USER/clumsy_bot` to Docker Hub on every push to `main`.
 
@@ -56,4 +57,5 @@ The second command builds every slash command definition, which catches invalid 
 - `guilds_settings.get(id)` returns `null` for a guild that never ran `/setup`; check before reading fields.
 - The temp-channel cleanup (the `/delete` logic) is global: it deletes every empty temp channel in every guild.
 - The bot requests all gateway intents (`intents: 3276799`), including the privileged ones (Server Members, Presence, Message Content).
-- Code style differs by file: `index.js`, `automod.js` and `webhook.js` use 2-space indents (Prettier-like); `cmd/*`, the stores and `clean.js` use 4 spaces. Match the file you edit. No formatter config is committed.
+- When the bot repeats text written by members (like `join_chain`), send it with `allowedMentions: { parse: [] }`. Otherwise members can make it ping `@everyone` or roles they can't ping themselves.
+- Code style differs by file: `index.js`, `automod.js`, `webhook.js` and `eastereggs.js` use 2-space indents (Prettier-like); `cmd/*`, the stores and `clean.js` use 4 spaces. Match the file you edit. No formatter config is committed.
