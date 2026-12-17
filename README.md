@@ -19,7 +19,7 @@ Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm
 | **Mini-games** | Shifumi (rock-paper-scissors) and tic-tac-toe, against the bot or another member. |
 | **Random pictures** | A random meme, dog, cat or rat picture. |
 | **Nuke** | Bulk-delete recent messages. |
-| **Easter eggs** | Replies "feur" to "quoi" and "deux" to "hein". |
+| **Easter eggs** | Replies "feur" to "quoi" and "deux" to "hein", joins message chains, adds rare 👀 reactions and 🐟 ones on April 1st, and changes its status with the time and season. |
 
 ## Commands
 
@@ -111,8 +111,12 @@ Severity points: none/low = 1, medium = 2, high = 3, severe = 4.
 ### Easter eggs and mentions
 
 - A message ending in **"quoi"** gets the reply **"feur"**; ending in **"hein"**, **"deux"**. Case, spaces, punctuation and repeated letters are ignored, so `Pourquoi ?!` and `QUOIIII` both count.
+- **Chains:** when 3 different people send the same message in a row in a channel, the bot sends it too, once per chain. Case and extra spaces are ignored, and a message without text (image, sticker) breaks the chain. The copy pings no one, even if the message has mentions or `@everyone`. Messages flagged by AutoMod aren't copied. Chains are kept in memory, so a restart forgets them.
+- **👀:** 1 message in 500 gets a 👀 reaction.
+- **April 1st:** 1 message in 10 quietly gets a 🐟 reaction (*poisson d'avril*).
+- **Status:** *Watching you😴* from midnight to 9 AM. The rest of the day it's *Watching you🎃* in October, *Watching you🎄* in December and *Watching you👀* otherwise. The bot checks it every minute.
+- Times and dates follow the `TIMEZONE` variable (default: Paris time). The chances and the chain length are constants at the top of `eastereggs.js`.
 - A message that's only a mention of the bot gets "What the f*** do you want???". A mention followed by text gets "Use / to see every commands".
-- The bot's status is *Watching you👀*.
 
 ## Setup
 
@@ -125,7 +129,7 @@ Severity points: none/low = 1, medium = 2, high = 3, severe = 4.
 3. Invite it with the `bot` and `applications.commands` scopes. Simplest is Administrator:
    `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=8`
 
-   Without Administrator, it needs: Manage Channels, Manage Roles, Manage Messages, Move Members, Kick Members, Ban Members, Create Invite, View Channels, Connect, Send Messages, Embed Links and Read Message History.
+   Without Administrator, it needs: Manage Channels, Manage Roles, Manage Messages, Move Members, Kick Members, Ban Members, Create Invite, View Channels, Connect, Send Messages, Embed Links, Add Reactions and Read Message History.
 4. In *Server Settings → Roles*, put the bot's role above every role it should give, and above the members it should be able to kick or ban.
 
 ### 2. Configure
@@ -138,12 +142,15 @@ TOKEN=
 # IDs of servers the bot is in, comma-separated, no spaces
 # ex: TEST_IDS=123456789101112131,131211101987654321
 TEST_IDS=
+# Optional: timezone of the easter eggs (status, April 1st). Default: Europe/Paris
+# TIMEZONE=Europe/Paris
 ```
 
 | Variable | Required | Meaning |
 |---|---|---|
 | `TOKEN` | Yes | The bot token. Also the secret that signs AutoMod webhook requests. |
 | `TEST_IDS` | Yes | Servers where commands marked `test: true` are registered. Must list at least one server the bot is in: an empty or wrong value crashes the bot at startup. |
+| `TIMEZONE` | No | [Timezone name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) used by the easter eggs (night status, October, December, April 1st), e.g. `America/Montreal`. Default: `Europe/Paris`. An unknown name logs an error and falls back to the default. |
 
 ### 3. Run
 
@@ -197,7 +204,7 @@ Everything the bot saves is in `config/`, which is git-ignored. The JSON files a
 
 | File | Content |
 |---|---|
-| `config/.env` | `TOKEN` and `TEST_IDS` |
+| `config/.env` | `TOKEN`, `TEST_IDS` and the optional `TIMEZONE` |
 | `config/guilds_settings.json` | Each server's `/setup` settings |
 | `config/temp_ids.json` | Existing temp channels: `{ channelId: { private, hidden } }` |
 | `config/user.json` | AutoMod scores: `{ userId: { name, guilds: [serverName], score } }` |
@@ -211,6 +218,7 @@ channels.js          Temp channel store       -> config/temp_ids.json
 userscores.js        AutoMod score store      -> config/user.json
 automod.js           AutoMod: webhook check, alert embed, moderator buttons
 webhook.js           JWT-signed webhook request helper
+eastereggs.js        Easter eggs: message chains, 👀 and 🐟 reactions, status
 clean.js             npm run clean: unregister all slash commands
 cmd/                 One slash command per file, loaded automatically
   create_channels.js   /create
@@ -272,4 +280,6 @@ Claude Code loads [CLAUDE.md](CLAUDE.md) automatically. It repeats these rules a
 - Temp-channel auto-cleanup only runs in servers that ran `/setup` at least once.
 - The AutoMod webhook URL and alert level (`DEBUG`) are hard-coded in `automod.js`, the same for every server.
 - Running games are lost when the bot restarts.
+- Easter eggs can't be turned off per server.
+- The easter eggs use one timezone (`TIMEZONE`) for every server.
 - `/random rat` often repeats the same pictures: meme-api.com only finds a few image posts in r/rats and r/PetRats at a time.
