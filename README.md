@@ -2,7 +2,7 @@
 
 A Discord bot for friendly servers: temporary voice channels, AI-assisted moderation, mini-games and a few French jokes.
 
-Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm start` or Docker.
+Built with [discord.js](https://discord.js.org) v14 on Node.js. Run it with `npm start`, in a [Proxmox LXC container](#proxmox-lxc-container) or with Docker.
 
 > **Contributing (people and Claude Code):** one branch per feature, a draft PR into `main`, and update this README whenever a feature changes. See [Development workflow](#development-workflow) and [CLAUDE.md](CLAUDE.md).
 
@@ -172,6 +172,8 @@ docker run -d --name clumsybot --restart unless-stopped -v "$(pwd)/config:/app/c
 
 `config/` is a volume: it holds `.env` and all saved data.
 
+For a Proxmox LXC container (one-line install, one-word update), see [Deployment](#proxmox-lxc-container).
+
 ### 4. Set up each server
 
 Run `/setup` once in each server, even with no options: it creates the server's settings, and temp-channel auto-cleanup only runs in servers that have them. Then, for example:
@@ -228,6 +230,11 @@ cmd/                 One slash command per file, loaded automatically
   nuke.js              /nuke
   play.js              /play (shifumi, tic-tac-toe)
   random.js            /random
+deploy/              Proxmox LXC / Debian install, see Deployment
+  install.sh           One-time install: Node.js, code in /opt/clumsybot, service, `update` command
+  update.sh            The `update` command, also run before every bot start
+  clumsybot.service    systemd service of the bot
+  clumsybot-update.*   Optional timer: update every 5 minutes
 Dockerfile           node:latest image, config/ as a volume
 .github/workflows/docker-image.yml   Builds and publishes the Docker image
 ```
@@ -255,7 +262,48 @@ Buttons and menus on the command's reply are sent back to the same `execute`. Fo
 
 ## Deployment
 
-On every push to `main`, GitHub Actions builds the Docker image and pushes it to Docker Hub as `<DOCKER_USER>/clumsy_bot` (repository secrets `DOCKER_USER` and `DOCKER_PASSWORD`). Merging into `main` is a release.
+Merging into `main` is a release. Production runs it in a Proxmox LXC container or from the Docker image.
+
+### Proxmox LXC container
+
+The container runs the code straight from GitHub: no Docker, no image registry.
+
+**Install (once)**
+
+1. In Proxmox, create a container (**Create CT**) from the `debian-13-standard` template (download it in *local → CT Templates → Templates*). Keep it unprivileged; 1 core, 1 GB of RAM, a 4 GB disk and DHCP networking are plenty. In the container's **Options**, set **Start at boot** to Yes.
+2. Start it, open its **Console**, log in as root and run:
+   ```bash
+   bash -c "$(wget -qO- https://raw.githubusercontent.com/AdrienRoco/ClumsyBot/main/deploy/install.sh)"
+   ```
+   It installs Node.js 26 and git, puts the bot in `/opt/clumsybot`, and adds the `clumsybot` service and the `update` command. Running it again is safe.
+3. Add the config in `/opt/clumsybot/config/`:
+   - **Moving from Docker (e.g. Unraid):** stop the old container and turn off its autostart first, or both bots answer everything twice. Then copy its config folder (the host folder mapped to `/app/config`). On Unraid, SSH must be on (*Settings → Management Access*):
+     ```bash
+     scp -r root@<unraid-ip>:/mnt/user/appdata/<folder>/. /opt/clumsybot/config/
+     ```
+   - **New bot:** create `/opt/clumsybot/config/.env` as in [Configure](#2-configure).
+4. Start the bot: `systemctl start clumsybot`, then check it with `systemctl status clumsybot`.
+
+**Update after a merge into `main`** (any of these):
+
+| How | What happens |
+|---|---|
+| Type `update` in the container's console | Gets the new commits and restarts the bot if anything changed |
+| Click **Reboot** on the container | The bot gets the latest code every time it starts |
+| Run `systemctl enable --now clumsybot-update.timer` once | Automatic: checks GitHub every 5 minutes. `systemctl disable --now clumsybot-update.timer` turns it off |
+
+**Good to know**
+
+- Logs: `journalctl -u clumsybot -f`. The service doesn't start while `config/.env` is missing.
+- Dependencies are reinstalled only when `package.json` or the Node.js version changes.
+- `update <branch>` switches the bot to another branch, e.g. to try a pull request; `update main` switches back.
+- Code edited by hand in `/opt/clumsybot` is overwritten by the next update. `config/` is never touched.
+- If the bot keeps crashing, systemd waits longer and longer between restarts, up to 10 minutes: Discord resets the token after 1000 logins in 24 hours.
+- To try the installer from a branch before merging it: `CLUMSYBOT_BRANCH=<branch> bash -c "$(wget -qO- https://raw.githubusercontent.com/AdrienRoco/ClumsyBot/<branch>/deploy/install.sh)"`.
+
+### Docker image
+
+On every push to `main`, GitHub Actions builds the Docker image and pushes it to Docker Hub as `<DOCKER_USER>/clumsy_bot` (repository secrets `DOCKER_USER` and `DOCKER_PASSWORD`). Run it as in [Run](#3-run).
 
 ## Development workflow
 
@@ -263,7 +311,7 @@ These rules apply to every change, whether a person or a Claude Code session mak
 
 | Branch | Purpose |
 |---|---|
-| `main` | Production. Every push publishes the Docker image. Never push to it directly: changes reach it through pull requests, which the owner merges. |
+| `main` | Production. Every push publishes the Docker image, and the Proxmox container runs it after its next `update`. Never push to it directly: changes reach it through pull requests, which the owner merges. |
 | `<type>/<topic>` | One per feature or session, from the latest `main`. Types: `feat`, `fix`, `refactor`, `docs`, `chore`. For example `feat/automod-per-server-level`, `fix/setup-reset-flag`. |
 
 1. Create a branch for the feature or session. Continuing a feature? Keep its branch and PR.
