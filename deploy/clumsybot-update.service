@@ -1,0 +1,10 @@
+[Unit]
+Description=Update ClumsyBot from GitHub
+Documentation=https://github.com/AdrienRoco/ClumsyBot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/update
+TimeoutStartSec=20min

@@ -6,7 +6,7 @@ Guidance for Claude Code (claude.ai/code) in this repository. **README.md is the
 
 1. **One branch per session or feature.** Name it `<type>/<short-kebab-topic>`, with type `feat`, `fix`, `refactor`, `docs` or `chore` (e.g. `feat/automod-per-server-level`, `fix/setup-reset-flag`). Create it from the latest `origin/main`. If the session continues a feature that already has a branch and PR, keep using them.
    - The owner explicitly allows creating and pushing such a branch even when the environment pre-assigned another branch name. If the push is refused anyway, use the assigned branch and say so in the PR description.
-2. **Open a draft PR into `main`** right after the first push. Never push to `main` directly: every push to `main` publishes the Docker image, so changes reach it only through PRs, which the owner merges.
+2. **Open a draft PR into `main`** right after the first push. Never push to `main` directly: every push to `main` publishes the Docker image and is what the Proxmox container runs after its next `update`, so changes reach it only through PRs, which the owner merges.
 3. **Keep the docs in sync, in the same PR.** Any change to a feature, slash command, `/setup` option, env variable, data file or visible behaviour means updating README.md (Features, Commands, the feature's section, Server settings, Data files, Known limitations). If you fix a known limitation, remove it from the README. If the architecture or workflow changes, update this file too.
 4. **Verify before pushing** (there's no test suite or linter): see below. Never commit `config/` (bot token and server data).
 
@@ -25,6 +25,7 @@ docker build -t clumsybot . && docker run -v "$(pwd)/config:/app/config" clumsyb
 ```bash
 for f in *.js cmd/*.js; do node --check "$f" || echo "SYNTAX ERROR: $f"; done
 node -e "for (const f of require('fs').readdirSync('./cmd').filter((f) => f.endsWith('.js'))) console.log(require('./cmd/' + f).data.toJSON().name)"
+for f in deploy/*.sh; do bash -n "$f" || echo "SYNTAX ERROR: $f"; done   # and shellcheck deploy/*.sh, if installed
 ```
 
 The second command builds every slash command definition, which catches invalid builder values (names, choices, option limits). Behaviour can only be tested by running the bot on a `TEST_IDS` server; say in the PR what was and wasn't tested.
@@ -45,6 +46,7 @@ The second command builds every slash command definition, which catches invalid 
 - **`webhook.js`**: `sendWebhook(url, data, options)` sends JSON with `Authorization: Bearer <JWT>` (HS256, secret = `TOKEN` with non-alphanumeric characters removed, `iss: 'ClumsyBot'`, `aud: url`, 1 h expiry). It never throws and returns `{ success, status, data, … }`. `verifyWebhookToken` and `webhookHandler` are unused.
 - **`eastereggs.js`**: `chain()` tracks, per channel and in memory, different people sending the same text in a row and returns `true` for the one that completes a chain; `index.js` calls it before the AutoMod `await` so messages count in arrival order, then `join_chain()` copies the message unless AutoMod flagged it. `react()` adds the random 👀 and April 1st 🐟 reactions. `start_status()` sets *Watching you…*, re-checks it every minute and sets it again on `ShardReady` (a new gateway session starts without a status). Dates come from `local_time()`, which uses `TIMEZONE` (default `Europe/Paris`) through `Intl`. Don't use `Date#getHours()` or similar: the Docker image runs in UTC.
 - **`clean.js`**: `npm run clean`.
+- **`deploy/`**: production install in a Proxmox LXC container (any Debian/Ubuntu with systemd), without Docker. `install.sh` (root, safe to re-run) installs Node.js `NODE_MAJOR` from NodeSource, makes `/opt/clumsybot` a git checkout of `main`, links `/usr/local/bin/update` to `deploy/update.sh` and runs it. `update.sh` fetches the checked-out branch (`update <branch>` switches), checks it out with `--force` when the commit changed, runs `npm install --omit=dev` when `package.json` or the Node.js version changed (stamp in `node_modules/.clumsybot-stamp`), copies changed `deploy/*.service`/`*.timer` to `/etc/systemd/system`, then restarts the bot if anything changed. `clumsybot.service` runs `update --pre-start` (sync only, failure ignored) before every start, so a restart or a reboot also updates; it doesn't start without `config/.env`, and its growing restart delay (`RestartSteps`, systemd 254+) keeps a crash loop under Discord's 1000 logins a day. `clumsybot-update.timer` (off by default) runs `update` every 5 minutes.
 - **CI**: `.github/workflows/docker-image.yml` builds and pushes `$DOCKER_USER/clumsy_bot` to Docker Hub on every push to `main`.
 
 ## Gotchas
@@ -58,4 +60,6 @@ The second command builds every slash command definition, which catches invalid 
 - The temp-channel cleanup (the `/delete` logic) is global: it deletes every empty temp channel in every guild.
 - The bot requests all gateway intents (`intents: 3276799`), including the privileged ones (Server Members, Presence, Message Content).
 - When the bot repeats text written by members (like `join_chain`), send it with `allowedMentions: { parse: [] }`. Otherwise members can make it ping `@everyone` or roles they can't ping themselves.
-- Code style differs by file: `index.js`, `automod.js`, `webhook.js` and `eastereggs.js` use 2-space indents (Prettier-like); `cmd/*`, the stores and `clean.js` use 4 spaces. Match the file you edit. No formatter config is committed.
+- `deploy/update.sh` replaces itself while it runs: keep all its code inside `main()`. It also runs before every bot start, so keep it fast, put a `timeout` on network steps, and never call `systemctl` in `--pre-start` mode (it runs inside the bot's start job).
+- The unit files are copied, not linked: a change to `deploy/*.service` or `*.timer` reaches the server on its next `update`, not on a plain restart. They hard-code `/opt/clumsybot` and `/usr/local/bin/update`.
+- Code style differs by file: `index.js`, `automod.js`, `webhook.js` and `eastereggs.js` use 2-space indents (Prettier-like); `cmd/*`, the stores and `clean.js` use 4 spaces; `deploy/*.sh` use 2. Match the file you edit. No formatter config is committed.
