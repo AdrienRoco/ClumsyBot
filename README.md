@@ -139,9 +139,8 @@ Create `config/.env`:
 ```bash
 # Bot token
 TOKEN=
-# IDs of servers the bot is in, comma-separated, no spaces
-# ex: TEST_IDS=123456789101112131,131211101987654321
-TEST_IDS=
+# Optional: IDs of the servers that get the test commands, comma-separated
+# TEST_IDS=123456789101112131,131211101987654321
 # Optional: timezone of the easter eggs (status, April 1st). Default: Europe/Paris
 # TIMEZONE=Europe/Paris
 ```
@@ -149,7 +148,7 @@ TEST_IDS=
 | Variable | Required | Meaning |
 |---|---|---|
 | `TOKEN` | Yes | The bot token. Also the secret that signs AutoMod webhook requests. |
-| `TEST_IDS` | Yes | Servers where commands marked `test: true` are registered. Must list at least one server the bot is in: an empty or wrong value crashes the bot at startup. |
+| `TEST_IDS` | No | Servers where commands marked `test: true` are registered. Unset or empty: no test servers. A server the bot can't reach (it left, or the ID is wrong) is logged at startup and skipped. |
 | `TIMEZONE` | No | [Timezone name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) used by the easter eggs (night status, October, December, April 1st), e.g. `America/Montreal`. Default: `Europe/Paris`. An unknown name logs an error and falls back to the default. |
 
 ### 3. Run
@@ -204,7 +203,7 @@ Everything the bot saves is in `config/`, which is git-ignored. The JSON files a
 
 | File | Content |
 |---|---|
-| `config/.env` | `TOKEN`, `TEST_IDS` and the optional `TIMEZONE` |
+| `config/.env` | `TOKEN` and the optional `TEST_IDS` and `TIMEZONE` |
 | `config/guilds_settings.json` | Each server's `/setup` settings |
 | `config/temp_ids.json` | Existing temp channels: `{ channelId: { private, hidden } }` |
 | `config/user.json` | AutoMod scores: `{ userId: { name, guilds: [serverName], score } }` |
