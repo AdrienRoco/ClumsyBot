@@ -6,7 +6,11 @@ const easter_eggs = require('./eastereggs.js');
 const DiscordJS = require('discord.js');
 const fs = require('fs');
 const wait = require('node:timers/promises').setTimeout;
-const guild_test_ids = process.env.TEST_IDS.split(',');
+// Optional: unset or empty means no test servers
+const guild_test_ids = (process.env.TEST_IDS || '')
+  .split(',')
+  .map((id) => id.trim())
+  .filter(Boolean);
 const client = new DiscordJS.Client({ intents: 3276799 });
 const rest = new DiscordJS.REST({ version: '10' }).setToken(process.env.TOKEN);
 
@@ -28,19 +32,22 @@ client.on(DiscordJS.Events.ClientReady, async () => {
     if ('data' in command && 'execute' in command) client.Commands.set(command.data.name, command);
     else console.warn(`[WARNING] The command at ${filePath} is missing a required 'data' or 'execute' property.`);
   }
-  await (async () => {
+  console.log(`Started refreshing ${commands_test.length} guilds (/) commands in ${guild_test_ids.length} test servers.`);
+  // Not forEach(async ...): its rejections would escape the try/catch and crash the bot
+  for (const id of guild_test_ids) {
     try {
-      console.log(`Started refreshing ${commands_test.length} guilds (/) commands.`);
-      guild_test_ids.forEach(async (element) => {
-        await rest.put(DiscordJS.Routes.applicationGuildCommands(client.user.id, element), { body: commands_test });
-      });
-      console.log(`Started refreshing ${commands_main.length} application (/) commands.`);
-      await rest.put(DiscordJS.Routes.applicationCommands(client.user.id), { body: commands_main });
-      console.log(`Successfully reloaded all (/) commands.`);
+      await rest.put(DiscordJS.Routes.applicationGuildCommands(client.user.id, id), { body: commands_test });
     } catch (e) {
-      console.error('Error in cmds loading:', e);
+      console.error(`Error loading test commands in guild ${id} (is the bot still in it?): ${e.message}`);
     }
-  })();
+  }
+  try {
+    console.log(`Started refreshing ${commands_main.length} application (/) commands.`);
+    await rest.put(DiscordJS.Routes.applicationCommands(client.user.id), { body: commands_main });
+    console.log(`Successfully reloaded all (/) commands.`);
+  } catch (e) {
+    console.error('Error in cmds loading:', e);
+  }
   easter_eggs.start_status(client);
   console.info(`\n${client.user.username} Ready\n`);
 });
