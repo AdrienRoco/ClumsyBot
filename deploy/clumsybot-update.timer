@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub for ClumsyBot updates every 5 minutes
+Documentation=https://github.com/AdrienRoco/ClumsyBot
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

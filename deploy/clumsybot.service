@@ -1,0 +1,27 @@
+[Unit]
+Description=ClumsyBot Discord bot
+Documentation=https://github.com/AdrienRoco/ClumsyBot
+Wants=network-online.target
+After=network-online.target
+# Not configured yet: don't start
+ConditionPathExists=/opt/clumsybot/config/.env
+
+[Service]
+WorkingDirectory=/opt/clumsybot
+# Get the latest code before every start. "-": start anyway if GitHub or npm can't be reached.
+# "+": runs as root (it updates the code and gives config/ to the clumsybot user)
+ExecStartPre=-+/usr/local/bin/update --pre-start
+ExecStart=/usr/bin/node index.js
+# The bot itself runs unprivileged: it can read its code but only write to config/
+User=clumsybot
+Group=clumsybot
+NoNewPrivileges=yes
+Restart=always
+# Wait longer after each crash, up to 10 min: Discord resets the token after 1000 logins in 24 h
+RestartSec=10s
+RestartSteps=10
+RestartMaxDelaySec=10min
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target
