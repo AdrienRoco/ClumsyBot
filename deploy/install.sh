@@ -20,14 +20,14 @@ echo '==> System packages'
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl git >/dev/null
 
-if ! node --version 2>/dev/null | grep -q "^v$NODE_MAJOR\."; then
+if [[ "$(node --version 2>/dev/null)" != "v$NODE_MAJOR."* ]]; then
   echo "==> Node.js $NODE_MAJOR"
   install -d -m 755 /etc/apt/keyrings
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /etc/apt/keyrings/nodesource.asc
   echo "deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" >/etc/apt/sources.list.d/nodesource.list
   apt-get update -qq --error-on=any # Otherwise a NodeSource failure is a warning and apt installs Debian's older Node.js
   apt-get install -y -qq nodejs >/dev/null
-  if ! node --version | grep -q "^v$NODE_MAJOR\."; then
+  if [[ "$(node --version)" != "v$NODE_MAJOR."* ]]; then
     echo "Couldn't install Node.js $NODE_MAJOR (got $(node --version))." >&2
     exit 1
   fi

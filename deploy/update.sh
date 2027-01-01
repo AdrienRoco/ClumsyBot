@@ -32,6 +32,16 @@ main() {
     exit 1
   fi
 
+  # The bot runs as this unprivileged user (clumsybot.service) and only writes to config/.
+  # Done first, as root, before every start (even if GitHub can't be reached), so config
+  # copied in by hand stays writable.
+  if ! id -u clumsybot >/dev/null 2>&1; then
+    useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin clumsybot
+  fi
+  mkdir -p config
+  chown -R clumsybot:clumsybot config
+  chmod 700 config
+
   # Code. No background git maintenance: it would keep the lock
   local git=(git -c gc.auto=0 -c maintenance.auto=false)
   local current branch old new changed=false
@@ -85,11 +95,22 @@ main() {
     echo "Code ready: $version. The bot can't start yet: config/.env is missing."
     exit 0
   fi
+  # Never start a bot that was stopped on purpose (systemctl stop): during a move or a
+  # rollback, a second running copy would answer everything twice. A crashed bot
+  # (failed, or waiting to restart) is meant to run, so it does get restarted.
+  local state
+  state=$(systemctl show -p ActiveState --value clumsybot 2>/dev/null || true)
   if ! $changed; then
     echo "Already up to date: $version"
     systemctl is-active --quiet clumsybot || echo 'The bot is stopped. Start it with: systemctl start clumsybot'
     exit 0
   fi
+  case "$state" in
+    inactive | deactivating | '')
+      echo "Code updated: $version. The bot is stopped, so it wasn't started. Start it with: systemctl start clumsybot"
+      exit 0
+      ;;
+  esac
   echo 'Restarting the bot'
   systemctl restart clumsybot
   sleep 8

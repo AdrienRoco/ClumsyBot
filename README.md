@@ -270,6 +270,7 @@ The container runs the code straight from GitHub: no Docker, no image registry.
 **Install (once)**
 
 1. In Proxmox, create a container (**Create CT**) from the `debian-13-standard` template (download it in *local → CT Templates → Templates*). Keep it unprivileged; 1 core, 1 GB of RAM, a 4 GB disk and DHCP networking are plenty. In the container's **Options**, set **Start at boot** to Yes.
+   - **High availability (Proxmox cluster):** put the disk on shared storage (e.g. Ceph RBD), not `local-lvm`, then add the container in *Datacenter → HA*. If its node fails, Proxmox starts it on another node. Proxmox runs only one copy at a time, so the bot never answers twice.
 2. Start it, open its **Console**, log in as root and run:
    ```bash
    bash -c "$(wget -qO- https://raw.githubusercontent.com/AdrienRoco/ClumsyBot/main/deploy/install.sh)"
@@ -287,7 +288,7 @@ The container runs the code straight from GitHub: no Docker, no image registry.
 
 | How | What happens |
 |---|---|
-| Type `update` in the container's console | Gets the new commits and restarts the bot if anything changed |
+| Type `update` in the container's console | Gets the new commits and restarts the bot if anything changed. A bot stopped with `systemctl stop` stays stopped |
 | Click **Reboot** on the container | The bot gets the latest code every time it starts |
 | Run `systemctl enable --now clumsybot-update.timer` once | Automatic: checks GitHub every 5 minutes. `systemctl disable --now clumsybot-update.timer` turns it off |
 
@@ -296,7 +297,8 @@ The container runs the code straight from GitHub: no Docker, no image registry.
 - Logs: `journalctl -u clumsybot -f`. The service doesn't start while `config/.env` is missing.
 - Dependencies are reinstalled only when `package.json` or the Node.js version changes.
 - `update <branch>` switches the bot to another branch, e.g. to try a pull request; `update main` switches back.
-- Code edited by hand in `/opt/clumsybot` is overwritten by the next update. `config/` is never touched.
+- Code edited by hand in `/opt/clumsybot` is overwritten by the next update. The files in `config/` are never changed, but before every start `config/` is handed to the `clumsybot` user, because the bot runs as that user, not as root.
+- `update` (and the timer) never start a bot that was stopped with `systemctl stop`, so stopping it is safe while you move it or roll back. A crashed bot is restarted.
 - If the bot keeps crashing, systemd waits longer and longer between restarts, up to 10 minutes: Discord resets the token after 1000 logins in 24 hours.
 - To try the installer from a branch before merging it: `CLUMSYBOT_BRANCH=<branch> bash -c "$(wget -qO- https://raw.githubusercontent.com/AdrienRoco/ClumsyBot/<branch>/deploy/install.sh)"`.
 
