@@ -14,7 +14,7 @@ Guidance for Claude Code (claude.ai/code) in this repository. **README.md is the
 
 ```bash
 npm install
-npm start        # run the bot (needs config/.env with TOKEN and TEST_IDS)
+npm start        # run the bot (needs config/.env with TOKEN; TEST_IDS is optional)
 npm run test     # nodemon dev mode, ignores config/ (NOT a test suite)
 npm run clean    # unregister all slash commands (global + TEST_IDS guilds)
 docker build -t clumsybot . && docker run -v "$(pwd)/config:/app/config" clumsybot
@@ -32,7 +32,7 @@ The second command builds every slash command definition, which catches invalid 
 
 ## Architecture
 
-- **`index.js`**: entry point. On `ClientReady` it loads the stores, then registers commands: `test: true` ones in each `TEST_IDS` guild, the rest globally, and starts the status (`easter_eggs.start_status`). Event handlers:
+- **`index.js`**: entry point. On `ClientReady` it loads the stores, then registers commands: `test: true` ones in each `TEST_IDS` guild (optional; one awaited, caught PUT per guild, so an unreachable guild is logged and skipped), the rest globally, and starts the status (`easter_eggs.start_status`). Event handlers:
   - `InteractionCreate`: slash commands and components (see routing below)
   - `MessageCreate`: easter-egg chain count and reactions, AutoMod check, chain copy, "quoi"/"hein" easter eggs, reply to bot mentions
   - `VoiceStateUpdate`: creates temp channels when a member joins a creator channel; cleans up empty ones after 5 s
@@ -58,6 +58,7 @@ The second command builds every slash command definition, which catches invalid 
 - AutoMod reads its alert embed's fields **by index** (0 Channel, 1 Author, 2 Score, 3 Message, 4 Status, 5 Severity, 6 Analysis, 7 Action). Keep that order if you change `embed_builder`.
 - `guilds_settings.get(id)` returns `null` for a guild that never ran `/setup`; check before reading fields.
 - The temp-channel cleanup (the `/delete` logic) is global: it deletes every empty temp channel in every guild.
+- Never run awaited Discord calls in `forEach(async ...)` in startup code: `forEach` doesn't await, so a rejection escapes the surrounding `try/catch` and crashes the bot. In Docker (`--restart unless-stopped`) that becomes a restart loop that burns Discord's 1,000 daily gateway logins and keeps the bot offline for the rest of the day. Use `for...of` with a `try/catch` inside.
 - The bot requests all gateway intents (`intents: 3276799`), including the privileged ones (Server Members, Presence, Message Content).
 - When the bot repeats text written by members (like `join_chain`), send it with `allowedMentions: { parse: [] }`. Otherwise members can make it ping `@everyone` or roles they can't ping themselves.
 - `deploy/update.sh` replaces itself while it runs: keep all its code inside `main()`. It also runs before every bot start, so keep it fast, put a `timeout` on network steps, and never call `systemctl` in `--pre-start` mode (it runs inside the bot's start job).
